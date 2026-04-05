@@ -1,6 +1,7 @@
 "use client"
 
 import { createContext, useContext, useState, useCallback, useEffect, type ReactNode } from "react"
+import supabase from "@/lib/supabaseClient"  // تأكد من استيراد supabaseClient
 
 const AUTH_STORAGE_KEY = "nathirah-auth"
 const USERS_REGISTRY_KEY = "nathirah-users"
@@ -13,7 +14,7 @@ export interface User {
 interface AuthContextType {
   user: User | null
   isLoggedIn: boolean
-  login: (email: string, name?: string) => void
+  login: (email: string, password: string) => void  // إضافة كلمة المرور هنا
   signUp: (email: string, name: string) => void
   signOut: () => void
 }
@@ -76,10 +77,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [user, mounted])
 
-  const login = useCallback((email: string, name?: string) => {
-    const displayName =
-      name ?? getStoredUserName(email) ?? email.split("@")[0]
-    setUser({ email, name: displayName })
+  // دالة لتسجيل الدخول التي تتحقق من البيانات في Supabase
+  const login = useCallback(async (email: string, password: string) => {
+    // التحقق من البيانات في Supabase
+    const { data, error } = await supabase
+      .from("Users")  // تأكد من أن هذا هو اسم الجدول في Supabase
+      .select("*")
+      .eq("email", email)
+      .eq("password", password)  // تحقق من كلمة المرور
+
+    if (error || !data || data.length === 0) {
+      // إذا كانت البيانات غير موجودة أو هناك خطأ
+      throw new Error("Invalid credentials")
+    }
+
+    const user = data[0]
+    setUser({ email: user.email, name: user.name })
   }, [])
 
   const signUp = useCallback((email: string, name: string) => {

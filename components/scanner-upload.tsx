@@ -8,7 +8,7 @@ import Image from "next/image"
 import { Upload, X, ScanLine, ImageIcon, AlertCircle } from "lucide-react"
 import { useLanguage } from "@/lib/language-context"
 import { useAuth } from "@/lib/auth-context"
-import { saveScan } from "@/lib/scan-history"
+import supabase from "@/lib/supabaseClient"
 
 export default function ScannerUpload() {
   const router = useRouter()
@@ -75,14 +75,22 @@ export default function ScannerUpload() {
     const scoreStr = (mockScore * 100).toFixed(1)
     const dateStr = new Date().toISOString()
 
-    saveScan({
-      date: dateStr,
-      risk: riskLevel,
-      score: scoreStr,
-      imageData: preview,
-      fileName: file.name,
-      userId: user?.email,
-    })
+    if (user) {
+      const { error } = await supabase.from("medical_records").insert([
+        {
+          user_id: user.email, // مؤقتًا نستخدم الإيميل
+          image_url: preview,
+          diagnosis: riskLevel,
+          test_results: scoreStr,
+        },
+      ])
+    
+      if (error) {
+        console.error("Error saving to database:", error)
+      } else {
+        console.log("Saved successfully ✅")
+      }
+    }
 
     const params = new URLSearchParams({
       risk: riskLevel,

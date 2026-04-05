@@ -7,6 +7,8 @@ import Footer from "@/components/footer"
 import { useLanguage } from "@/lib/language-context"
 import { useAuth } from "@/lib/auth-context"
 import { User, LogOut, ArrowRight, ArrowLeft } from "lucide-react"
+import { useEffect, useState } from "react"
+import supabase from "@/lib/supabaseClient" // استيراد سكربت Supabase
 
 export default function AccountPage() {
   const { t, locale } = useLanguage()
@@ -14,6 +16,48 @@ export default function AccountPage() {
   const router = useRouter()
   const isRTL = locale === "ar"
   const Arrow = isRTL ? ArrowLeft : ArrowRight
+
+  const [profileData, setProfileData] = useState<any>(null) // حالة لتخزين البيانات
+  const [loading, setLoading] = useState(true) // حالة للتحميل
+
+  // جلب البيانات من Supabase
+  const fetchData = async () => {
+    const { data, error } = await supabase
+      .from("your_table_name") // استبدل بـ اسم الجدول الذي يحتوي على بيانات المستخدم
+      .select("*")
+      .eq("email", user?.email) // استخدام البريد الإلكتروني كشرط للبحث عن البيانات
+
+    if (error) {
+      console.error("Error fetching data:", error)
+    } else {
+      if (data.length === 0) {
+        // إذا لم يتم العثور على بيانات للمستخدم، نقوم بإضافتها
+        const { error: insertError } = await supabase
+          .from("your_table_name")
+          .insert([
+            {
+              name: user?.name,
+              email: user?.email,
+              // إضافة أي بيانات أخرى تحتاج إلى حفظها
+            },
+          ])
+        if (insertError) {
+          console.error("Error inserting data:", insertError)
+        }
+      } else {
+        setProfileData(data[0]) // إذا كانت البيانات موجودة، نقوم بتحديثها
+      }
+    }
+
+    setLoading(false)
+  }
+
+  // استدعاء البيانات عند تحميل الصفحة
+  useEffect(() => {
+    if (isLoggedIn && user) {
+      fetchData()
+    }
+  }, [isLoggedIn, user])
 
   const handleSignOut = () => {
     signOut()
@@ -48,6 +92,22 @@ export default function AccountPage() {
     )
   }
 
+  if (loading) {
+    return (
+      <main>
+        <Navbar />
+        <section className="min-h-screen py-24 bg-background">
+          <div className="max-w-xl mx-auto px-6">
+            <div className="text-center">
+              <p>{t("account.loading")}</p>
+            </div>
+          </div>
+        </section>
+        <Footer />
+      </main>
+    )
+  }
+
   return (
     <main>
       <Navbar />
@@ -72,13 +132,13 @@ export default function AccountPage() {
                 <label className="text-sm font-medium text-foreground/70 block mb-2">
                   {t("account.name")}
                 </label>
-                <p className="text-foreground font-medium">{user.name}</p>
+                <p className="text-foreground font-medium">{profileData?.name || user.name}</p> {/* عرض البيانات من Supabase أو من المستخدم */}
               </div>
               <div>
                 <label className="text-sm font-medium text-foreground/70 block mb-2">
                   {t("account.email")}
                 </label>
-                <p className="text-foreground font-medium">{user.email}</p>
+                <p className="text-foreground font-medium">{profileData?.email || user.email}</p> {/* عرض البيانات من Supabase أو من المستخدم */}
               </div>
             </div>
             <div className="border-t border-border p-6 bg-muted/30">

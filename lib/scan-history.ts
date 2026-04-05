@@ -1,5 +1,7 @@
 "use client"
 
+import supabase from "@/lib/supabaseClient"
+
 export type RiskLevel = "low" | "medium" | "high"
 
 export interface ScanRecord {
@@ -12,34 +14,37 @@ export interface ScanRecord {
   userId?: string
 }
 
-const SCAN_HISTORY_KEY = "nathirah-scan-history"
+// 🟢 جلب السجلات من Supabase
+export async function getScanHistory(userEmail: string): Promise<ScanRecord[]> {
+  const { data, error } = await supabase
+    .from("medical_records")
+    .select("*")
+    .eq("user_id", userEmail)
 
-function getStoredScans(): ScanRecord[] {
-  if (typeof window === "undefined") return []
-  try {
-    const stored = localStorage.getItem(SCAN_HISTORY_KEY)
-    if (!stored) return []
-    const parsed = JSON.parse(stored) as ScanRecord[]
-    return Array.isArray(parsed) ? parsed : []
-  } catch {
+  if (error) {
+    console.error("Error fetching:", error)
     return []
   }
+
+  // تحويل البيانات لشكل يناسب الموقع
+  return (data || []).map((item: any) => ({
+    id: item.id?.toString(),
+    date: new Date().toISOString(),
+    risk: item.diagnosis,
+    score: item.test_results,
+    imageData: item.image_url,
+    userId: item.user_id,
+  }))
 }
 
-export function saveScan(record: Omit<ScanRecord, "id">): ScanRecord {
-  const scans = getStoredScans()
-  const id = `scan-${Date.now()}-${Math.random().toString(36).slice(2)}`
-  const newRecord: ScanRecord = { ...record, id }
-  const updated = [newRecord, ...scans]
-  localStorage.setItem(SCAN_HISTORY_KEY, JSON.stringify(updated))
-  return newRecord
-}
+// 🟢 حذف سجل
+export async function deleteScan(id: string) {
+  const { error } = await supabase
+    .from("medical_records")
+    .delete()
+    .eq("id", id)
 
-export function getScanHistory(): ScanRecord[] {
-  return getStoredScans()
-}
-
-export function deleteScan(id: string): void {
-  const scans = getStoredScans().filter((s) => s.id !== id)
-  localStorage.setItem(SCAN_HISTORY_KEY, JSON.stringify(scans))
+  if (error) {
+    console.error("Delete error:", error)
+  }
 }

@@ -1,34 +1,47 @@
 "use client"
 
-import Image from "next/image"
-import Link from "next/link"
 import { useState } from "react"
 import { useRouter } from "next/navigation"
-import { Eye, EyeOff, ArrowRight, ArrowLeft, Shield, Globe } from "lucide-react"
+import { useAuth } from "@/lib/auth-context"  // استيراد useAuth من AuthContext
+import Link from "next/link"
+import { Eye, EyeOff, ArrowRight, ArrowLeft } from "lucide-react"
 import { useLanguage } from "@/lib/language-context"
-import { useAuth } from "@/lib/auth-context"
 
 export default function LoginPage() {
+  const { t, locale } = useLanguage()
+  const { login } = useAuth() // استخدام login من AuthContext
+  const router = useRouter()
+
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [showPassword, setShowPassword] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState("")
-  const { t, locale, toggleLocale } = useLanguage()
-  const { login } = useAuth()
+
   const isRTL = locale === "ar"
   const Arrow = isRTL ? ArrowLeft : ArrowRight
-  const router = useRouter()
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError("")
     setIsLoading(true)
-    setTimeout(() => {
-      login(email)
+    
+    // التحقق من المدخلات
+    if (!email || !password) {
+      setError(t("auth.fieldsRequired"))
       setIsLoading(false)
-      router.push("/home")
-    }, 1000)
+      return
+    }
+
+    try {
+      // التحقق من البيانات في Supabase
+      await login(email, password)
+      setIsLoading(false)
+      router.push("/home") // التوجيه إلى الصفحة الرئيسية بعد النجاح
+    } catch (err) {
+      setError(t("Account not found"))
+      setIsLoading(false)
+    }
   }
 
   return (
@@ -41,51 +54,18 @@ export default function LoginPage() {
           <div className="absolute top-1/2 left-1/3 w-48 h-48 rounded-full border border-primary-foreground/20" />
         </div>
         <div className="relative z-10 px-12 text-center">
-          <Image
-            src="/logo.jpeg"
-            alt="Nathirah"
-            width={160}
-            height={64}
-            className="mx-auto mb-8 rounded-xl shadow-lg"
-          />
           <h2 className="text-3xl font-bold text-primary-foreground mb-4 text-balance">
             {t("auth.welcomeBack")}
           </h2>
           <p className="text-primary-foreground/80 text-lg leading-relaxed max-w-md mx-auto">
             {t("auth.loginSubtitle")}
           </p>
-          <div className="mt-10 flex items-center justify-center gap-2 text-primary-foreground/60">
-            <Shield className="w-4 h-4" />
-            <span className="text-sm">{t("hero.privacy")}</span>
-          </div>
         </div>
       </div>
 
       {/* Right / form panel */}
       <div className="w-full lg:w-1/2 flex items-center justify-center px-6 py-12 bg-background relative">
-        {/* Language toggle */}
-        <button
-          type="button"
-          onClick={toggleLocale}
-          className={`absolute top-6 flex items-center gap-2 px-4 py-2 rounded-lg border border-border bg-background text-foreground/80 hover:text-primary hover:border-primary/40 transition-colors text-sm font-medium ${isRTL ? "left-6" : "right-6"}`}
-          aria-label={t("lang.switch")}
-        >
-          <Globe className="w-4 h-4" />
-          {t("lang.switch")}
-        </button>
-
         <div className="w-full max-w-md">
-          {/* Mobile logo */}
-          <div className="lg:hidden flex justify-center mb-8">
-            <Image
-              src="/logo.jpeg"
-              alt="Nathirah"
-              width={120}
-              height={48}
-              className="rounded-lg"
-            />
-          </div>
-
           <div className="mb-8">
             <h1 className="text-2xl font-bold text-foreground mb-2">
               {t("auth.loginTitle")}
@@ -135,7 +115,6 @@ export default function LoginPage() {
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
                   className={`absolute top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors ${isRTL ? "left-3" : "right-3"}`}
-                  aria-label={showPassword ? t("auth.hidePassword") : t("auth.showPassword")}
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>

@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation"
 import { Eye, EyeOff, ArrowRight, ArrowLeft, Shield, Globe } from "lucide-react"
 import { useLanguage } from "@/lib/language-context"
 import { useAuth } from "@/lib/auth-context"
+import supabase from "@/lib/supabaseClient" // استيراد سكربت Supabase
 
 export default function SignUpPage() {
   const [fullName, setFullName] = useState("")
@@ -27,6 +28,7 @@ export default function SignUpPage() {
     e.preventDefault()
     setError("")
 
+    // التحقق من صحة كلمة المرور
     if (password.length < 6) {
       setError(t("auth.passwordTooShort"))
       return
@@ -37,11 +39,27 @@ export default function SignUpPage() {
     }
 
     setIsLoading(true)
-    setTimeout(() => {
-      signUp(email, fullName)
-      setIsLoading(false)
-      router.push("/home")
-    }, 1000)
+
+    // إضافة بيانات المستخدم إلى Supabase
+    const { data, error: insertError } = await supabase
+      .from("Users")  // تأكد من أن هذا هو اسم الجدول في Supabase
+      .insert([
+        {
+          name: fullName,
+          email: email,
+          password: password, // تأكد من أنك تحفظ كلمة المرور بأمان
+        },
+      ])
+
+    if (insertError) {
+      setError("Error saving data to database")
+      console.error(insertError)
+    } else {
+      console.log("User added successfully:", data)
+    }
+
+    setIsLoading(false)
+    router.push("/home")
   }
 
   return (
